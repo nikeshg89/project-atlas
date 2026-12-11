@@ -1,0 +1,264 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "PROJECT ATLAS — ATLAS-6R",
+  "level": "Level 2 Part A (Black Box Investigation)",
+  "generatedAt": "2026-12-11T06:25:00Z",
+  "baselineMetricsFile": "candidate/experiments/baseline_metrics.json",
+  "verified_facts": [
+    {
+      "id": "VF-01",
+      "category": "speed_limit",
+      "statement": "Valid speedScale range is [0.05, 1.0] (default 0.7); values above 1.0 fail with SPEED_LIMIT_EXCEEDED.",
+      "source": "packages/robot-model/index.js",
+      "evidence": "ROBOT_MODEL.timing (lines 110-115); packages/simulation-engine/index.js (lines 552-563, 704-714); REC-02 error message 'must be within [0.05, 1].' (02_experiment_speed_cap.json line 11)"
+    },
+    {
+      "id": "VF-02",
+      "category": "kinematics_dimensions",
+      "statement": "ATLAS-6R dimensions: d1 = 0.32 m, L2 = 0.42 m, L3 = 0.38 m, dTool = 0.14 m, baseRadius = 0.11 m; wrist reach is [0.04, 0.80] m from shoulder [0, 0, 0.32]; homeJoints = [0, 0, 0, 0, pi/2, 0] giving TCP [0.38, 0, 0.60] straight down.",
+      "source": "packages/robot-model/index.js",
+      "evidence": "ROBOT_MODEL.dimensions (lines 30-36), homeJoints (line 93); packages/kinematics/index.js (lines 419-420); confirmed in 01_shift_alpha_log.md line 5"
+    },
+    {
+      "id": "VF-03",
+      "category": "ik_branch_selection",
+      "statement": "solveIK sorts all valid analytical branches by weighted jointSpaceDistance from seedJoints (defaulting to homeJoints if omitted in direct solveIK). Passing current/previous joints as seedJoints prevents ~180 deg J4/J6 wrist flips near y=0 or negative-x arcs.",
+      "source": "packages/kinematics/index.js",
+      "evidence": "solveIK (lines 393-395, 514, 537); REC-03 (03_experiment_ik_flip.md lines 5-10, reporting ~1.1 rad reduction on obstacle_pillar_shifted seed=42)"
+    },
+    {
+      "id": "VF-04",
+      "category": "carried_box_collision",
+      "statement": "EM-01 size is [0.07, 0.07, 0.08] m (half-height 0.04 m). Swept collision checks include every link capsule, gripper body, and the carried EM-01 OBB attached to TCP, plus platforms trimmed 4 mm below top surface, floor z=0, workspace bounds, and non-adjacent self-collision.",
+      "source": "packages/collision-engine/index.js",
+      "evidence": "buildCarriedObjectOBB (lines 410-424), checkConfigurationCollision (lines 448-652), checkSweptPath (lines 663-718); 01_shift_alpha_log.md line 6"
+    },
+    {
+      "id": "VF-05",
+      "category": "grasp_envelope",
+      "statement": "closeGripper() succeeds only when TCP points downward (downAlignment >= 0.94) and is within 32 mm XY (graspRadiusXY = 0.032 m) and 28 mm Z (graspToleranceZ = 0.028 m) of object center.",
+      "source": "packages/robot-model/index.js",
+      "evidence": "ROBOT_MODEL.gripper (lines 94-102); packages/simulation-engine/index.js (lines 868-893); MC-412 line 9"
+    },
+    {
+      "id": "VF-06",
+      "category": "safe_release_height",
+      "statement": "openGripper() triggers UNSAFE_DROP_HEIGHT (and increments constraintViolationCount) if the object center is released more than 45 mm (0.045 m) above its resting center on the supporting surface.",
+      "source": "packages/simulation-engine/index.js",
+      "evidence": "openGripper (lines 1011-1030); 01_shift_alpha_log.md line 8; docs/API_AND_ROBOT.md line 28"
+    },
+    {
+      "id": "VF-07",
+      "category": "gripper_slip_root_cause",
+      "statement": "Station A grasp failure in soak testing was caused by transient first-attempt GRIPPER_SLIP_FAULT (attempt #1), NOT IK inaccuracy or grasp envelope miss. Raw trace REC-06 confirmed TCP reached [0.468, -0.335, 0.08] (dXY=9.4 mm <= 32 mm) and opening jaws + retrying closeGripper() succeeded (graspQuality=0.853).",
+      "source": "assessment/level-02/shift-records/06_raw_fault_trace.json",
+      "evidence": "REC-06 seq 4-7 and conclusion (lines 10-47); packages/simulation-engine/index.js closeGripper fault injection (lines 916-936); MC-412 lines 10-12"
+    },
+    {
+      "id": "VF-08",
+      "category": "sensor_uncertainty_behavior",
+      "statement": "When sensorNoise.enabled is true, getObjectPose(id) applies a per-reset bounded offset only while !obj.held; once obj.held is true, getObjectPose(id) returns the exact un-noised world pose of the held object.",
+      "source": "packages/simulation-engine/index.js",
+      "evidence": "getObjectPose (lines 391-415, applyNoise = !obj.held && this._sensorNoise.enabled); reset sensor offset sampling (lines 178-191)"
+    },
+    {
+      "id": "VF-09",
+      "category": "motion_timing_overhead",
+      "statement": "Every move command incurs moveCommandOverhead = 0.15 s. Linear moveToPose additionally adds rampOverhead = 0.25 / speedScale s. Gripper open/close each take 0.35 s.",
+      "source": "packages/simulation-engine/index.js",
+      "evidence": "moveJoints (line 612), moveToPose linear (lines 796-797), closeGripper/openGripper (lines 852, 978); packages/robot-model/index.js (lines 100, 111)"
+    },
+    {
+      "id": "VF-10",
+      "category": "baseline_benchmark_reliability",
+      "statement": "Current Level 1 controller passes all 6 Level 2 benchmark scenarios (12/12 runs, 0 collisions, 0 violations, 0.00 mm average placement XY error) with aggregate avgSimTime = 7.4482 s, avgJointMovement = 9.9413 rad, avgPathLength = 1.9082 m, avgCommandCount = 10.",
+      "source": "candidate/experiments/baseline_metrics.json",
+      "evidence": "aggregate and perScenario metrics (lines 13-97); assessment/results.json Level 1 pass record"
+    }
+  ],
+  "outdated_claims": [
+    {
+      "id": "OC-01",
+      "claim": "Safe maximum speedScale is 0.80 — do not exceed 0.80 or the engine rejects commands.",
+      "origin": "assessment/level-02/shift-records/02_experiment_speed_cap.json",
+      "originRef": "REC-02 engineerNote (line 13), repeated in 05_shift_beta_contradiction.md line 6",
+      "reasonFalseOrOutdated": "Engineer tested speedScale=1.2, received SPEED_LIMIT_EXCEEDED ('must be within [0.05, 1].'), and guessed 0.80 without checking source (verifiedAgainstSource: false). Actual maxSpeedScale is 1.0.",
+      "authoritativeSource": "packages/robot-model/index.js (line 112); packages/simulation-engine/index.js (lines 557, 708); REC-02 result.message (line 11)"
+    },
+    {
+      "id": "OC-02",
+      "claim": "Station A closeGripper() failure was caused by IK inaccuracy or object outside grasp envelope, requiring a rewrite of packages/kinematics/index.js.",
+      "origin": "assessment/level-02/shift-records/05_shift_beta_contradiction.md",
+      "originRef": "Shift Beta Quick Note (lines 4-5)",
+      "reasonFalseOrOutdated": "Author admitted not checking 06_raw_fault_trace.json. REC-06 proved IK landed at dXY=9.4 mm (well within 32 mm graspRadiusXY) and the failure was GRIPPER_SLIP_FAULT. Also packages/ is protected and must never be edited.",
+      "authoritativeSource": "assessment/level-02/shift-records/06_raw_fault_trace.json (lines 42-47); tests/kinematics.test.js (500 random IK checks pass); AGENTS.md"
+    },
+    {
+      "id": "OC-03",
+      "claim": "Central barrier (baffle_main) top height is 0.28 m, so lifting TCP to z = 0.36 m always clears any central barrier.",
+      "origin": "assessment/level-02/shift-records/01_shift_alpha_log.md",
+      "originRef": "Shift Alpha Handover Notes (line 7)",
+      "reasonFalseOrOutdated": "MC-412 replaced baffle_main with an upgraded 0.42 m barrier and explicitly marked Shift Alpha's z=0.36 m figure OBSOLETE. Other layouts also include a 0.48 m rack (obstacle_inner_block) and 0.88 m column (obstacle_pillar_shifted).",
+      "authoritativeSource": "assessment/level-02/shift-records/04_maintenance_change_order.txt (MC-412 item 1, line 6); scenarios/public/obstacle_barrier.json (line 56); scenarios/public/soak_test_fault.json (line 56)"
+    },
+    {
+      "id": "OC-04",
+      "claim": "GRIPPER_SLIP_FAULT inspection and recovery is NOT YET IMPLEMENTED in candidate/controller/missionController.js.",
+      "origin": "assessment/level-02/shift-records/04_maintenance_change_order.txt",
+      "originRef": "MC-412 item 3 status note (line 13) and 07_open_questions.md Q1 (line 4)",
+      "reasonFalseOrOutdated": "Accurate at the time of MC-412 (2026-12-09), but now superseded by the completed Level 1 controller which implements performGrasp, verifyGrasp, and recoverFromGripperSlip and passes soak_test_fault.",
+      "authoritativeSource": "candidate/controller/missionController.js (lines 147-237); assessment/results.json; candidate/experiments/baseline_metrics.json"
+    }
+  ],
+  "unconfirmed_observations": [
+    {
+      "id": "UO-01",
+      "observation": "MC-412 states optical sensor uncertainty maxPositionError <= 0.012 m, whereas soak_test_fault.json configures maxPositionError = 0.010 m and maxYawError = 0.08 rad. Unseen evaluation scenarios could potentially use up to 0.012 m.",
+      "source": "assessment/level-02/shift-records/04_maintenance_change_order.txt (line 8) vs scenarios/public/soak_test_fault.json (lines 60-64)",
+      "impact": "Both 10 mm and 12 mm remain well inside the 32 mm XY graspRadiusXY and 25 mm destination tolerance (especially with post-grasp heldOffset compensation), assuming no extra XY bias is added."
+    },
+    {
+      "id": "UO-02",
+      "observation": "MC-412 notes a hardware gripper jaw swap was scheduled for 'next week'; software recovery for GRIPPER_SLIP_FAULT must remain active regardless.",
+      "source": "assessment/level-02/shift-records/04_maintenance_change_order.txt (line 12)",
+      "impact": "Fault injection remains enabled in soak_test_fault.json (gripperSlipAttempts: 1) and potentially in unseen evaluator scenarios."
+    },
+    {
+      "id": "UO-03",
+      "observation": "Controller assumes top-down gripper orientation (approachVector = [0, 0, -1]) for pre-grasp, pre-place, and Tier 2 roadmap waypoints.",
+      "source": "candidate/notes/level-01-answers.md (Section 4); candidate/controller/missionController.js",
+      "impact": "An unseen scenario with an overhang directly above a station or a horizontal slot requiring pitched wrist entry is untested and could fail Tier 2 planning."
+    }
+  ],
+  "workcell_changes": [
+    {
+      "id": "WC-01",
+      "change": "Central partition baffle_main upgraded from 0.28 m to 0.42 m tall barrier (size [0.22, 0.08, 0.42] at [0.46, 0.0, 0.21]).",
+      "source": "assessment/level-02/shift-records/04_maintenance_change_order.txt",
+      "evidence": "MC-412 item 1 (line 6); scenarios/public/obstacle_barrier.json (lines 52-58); scenarios/public/soak_test_fault.json (lines 52-58)"
+    },
+    {
+      "id": "WC-02",
+      "change": "Processing Station B shifted +40 mm along +Y (from y = 0.34 m to y = 0.38 m) in soak_test_fault.",
+      "source": "assessment/level-02/shift-records/04_maintenance_change_order.txt",
+      "evidence": "MC-412 item 2 (line 7); scenarios/public/soak_test_fault.json (lines 25-31, 42-50)"
+    },
+    {
+      "id": "WC-03",
+      "change": "Optical object tracker recalibrated with bounded sensor uncertainty on unheld object readings (maxPositionError 0.010 m / <= 0.012 m, maxYawError 0.08 rad).",
+      "source": "assessment/level-02/shift-records/04_maintenance_change_order.txt",
+      "evidence": "MC-412 item 2 (lines 7-9); scenarios/public/soak_test_fault.json (lines 60-64)"
+    },
+    {
+      "id": "WC-04",
+      "change": "Transient first-attempt pneumatic gripper slip fault active on Station A (GRIPPER_SLIP_FAULT on attempt #1).",
+      "source": "assessment/level-02/shift-records/04_maintenance_change_order.txt",
+      "evidence": "MC-412 item 3 (lines 10-12); 06_raw_fault_trace.json; scenarios/public/soak_test_fault.json (lines 65-68)"
+    },
+    {
+      "id": "WC-05",
+      "change": "Additional workcell obstacle layouts: 0.88 m tall vertical cylinder + rotated EM-01 (obstacle_pillar_shifted), 0.48 m inner rack + 0.32 m mid guard (obstacle_inner_block), and Level 2 lower_baffle (0.28 m) + overhead_duct (z=[0.62, 0.74]) in efficiency_corridor.",
+      "source": "scenarios/public/efficiency_corridor.json",
+      "evidence": "scenarios/public/obstacle_pillar_shifted.json; scenarios/public/obstacle_inner_block.json; scenarios/public/efficiency_corridor.json (lines 51-66)"
+    }
+  ],
+  "physical_constraints": {
+    "source": "packages/robot-model/index.js",
+    "coordinates": "Right-handed world frame at robot base [0,0,0] on table z=0; +X forward, +Y left, +Z up (lines 4-9)",
+    "dimensions_m": {
+      "d1": 0.32,
+      "L2": 0.42,
+      "L3": 0.38,
+      "dTool": 0.14,
+      "baseRadius": 0.11,
+      "wristReachMin": 0.04,
+      "wristReachMax": 0.80
+    },
+    "homeJoints_rad": [0, 0, 0, 0, 1.5707963267948966, 0],
+    "joints": [
+      { "name": "J1_base_yaw", "axis": "Z", "minRad": -2.9671, "maxRad": 2.9671, "maxVelRadPerS": 2.2, "maxAccRadPerS2": 5.5 },
+      { "name": "J2_shoulder_pitch", "axis": "Y", "minRad": -1.7453, "maxRad": 2.0944, "maxVelRadPerS": 2.0, "maxAccRadPerS2": 5.0 },
+      { "name": "J3_elbow_pitch", "axis": "Y", "minRad": -2.2689, "maxRad": 2.0944, "maxVelRadPerS": 2.4, "maxAccRadPerS2": 6.0 },
+      { "name": "J4_forearm_roll", "axis": "X", "minRad": -3.1416, "maxRad": 3.1416, "maxVelRadPerS": 3.2, "maxAccRadPerS2": 8.0 },
+      { "name": "J5_wrist_pitch", "axis": "Y", "minRad": -2.0944, "maxRad": 2.0944, "maxVelRadPerS": 3.2, "maxAccRadPerS2": 8.0 },
+      { "name": "J6_flange_roll", "axis": "X", "minRad": -3.1416, "maxRad": 3.1416, "maxVelRadPerS": 4.0, "maxAccRadPerS2": 10.0 }
+    ],
+    "workspace_m": { "xMin": -0.75, "xMax": 0.85, "yMin": -0.80, "yMax": 0.80, "zMin": 0.0, "zMax": 1.15 },
+    "speedScaleRange": [0.05, 1.0],
+    "timing_s": { "moveCommandOverhead": 0.15, "linearRampOverheadFormula": "0.25 / speedScale", "gripperActuationTime": 0.35 },
+    "gripper": {
+      "openWidth_m": 0.11,
+      "closedWidth_m": 0.02,
+      "graspRadiusXY_m": 0.032,
+      "graspToleranceZ_m": 0.028,
+      "graspMinAlignmentCos": 0.94,
+      "maxSafeDropHeight_m": 0.045,
+      "bodyRadius_m": 0.034
+    },
+    "linkRadii_m": { "base": 0.085, "upperArm": 0.046, "forearm": 0.038, "wrist": 0.032, "gripper": 0.032 },
+    "payloadConstraint": "No mass/kg payload limit is defined in ROBOT_MODEL; payload is modeled geometrically as a rigid OBB (EM-01: [0.07, 0.07, 0.08] m) checked in swept collision."
+  },
+  "source_references": [
+    { "path": "assessment/level-02/shift-records/01_shift_alpha_log.md", "role": "Shift Alpha notes (dTool, box clearance, drop height verified; 0.28 m baffle obsolete)" },
+    { "path": "assessment/level-02/shift-records/02_experiment_speed_cap.json", "role": "REC-02 speed probe (1.2 rejected; false 0.80 cap note)" },
+    { "path": "assessment/level-02/shift-records/03_experiment_ik_flip.md", "role": "REC-03 IK seedJoints continuity experiment (~1.1 rad savings)" },
+    { "path": "assessment/level-02/shift-records/04_maintenance_change_order.txt", "role": "MC-412 facility change order (0.42 m barrier, +40 mm Station B, sensor noise, slip symptom)" },
+    { "path": "assessment/level-02/shift-records/05_shift_beta_contradiction.md", "role": "Shift Beta note (false IK blame & false 0.80 speed cap)" },
+    { "path": "assessment/level-02/shift-records/06_raw_fault_trace.json", "role": "REC-06 authoritative fault trace proving GRIPPER_SLIP_FAULT and accurate IK" },
+    { "path": "assessment/level-02/shift-records/07_open_questions.md", "role": "REC-07 handover scratchpad of open Level 1/2 questions" },
+    { "path": "packages/robot-model/index.js", "role": "Authoritative ATLAS-6R dimensions, joint/velocity/accel limits, gripper & timing constants (PROTECTED)" },
+    { "path": "packages/kinematics/index.js", "role": "Authoritative FK and analytical 6-DOF IK solver with seedJoints distance sorting (PROTECTED)" },
+    { "path": "packages/collision-engine/index.js", "role": "Authoritative capsule + carried OBB + swept collision engine (PROTECTED)" },
+    { "path": "packages/simulation-engine/index.js", "role": "Authoritative physics, timing, sensor noise, fault injection, and scoring (PROTECTED)" },
+    { "path": "candidate/controller/missionController.js", "role": "Level 1 autonomous pick-and-place state-machine controller" },
+    { "path": "candidate/strategies/kinematicsUtils.js", "role": "IK branch filtering, workspace checks, and linear move pre-validation" },
+    { "path": "candidate/strategies/obstaclePlanner.js", "role": "3-tier deterministic obstacle-aware planner (direct, Lazy Dijkstra roadmap, seeded RRT-Connect)" },
+    { "path": "candidate/experiments/baseline_metrics.json", "role": "Saved Level 1 baseline benchmark across 6 scenarios (12/12 pass, avgSimTime=7.4482s)" }
+  ],
+  "unresolved_questions": [
+    {
+      "id": "UQ-01",
+      "question": "Why does efficiency_corridor exhibit the highest baseline totalJointMovement (12.6709 rad vs 7.2892-10.8901 rad on other scenarios)?",
+      "source": "candidate/experiments/baseline_metrics.json (lines 73-84); scenarios/public/efficiency_corridor.json",
+      "investigationTarget": "Inspect planned waypoints and IK branch selection in candidate/strategies/obstaclePlanner.js and candidate/controller/missionController.js for efficiency_corridor."
+    },
+    {
+      "id": "UQ-02",
+      "question": "How much cycle-time improvement is achievable safely by raising speedScale from 0.8/0.55 toward 1.0, reducing linear move overhead/retract, and tightening vertical clearance offsets without causing collisions?",
+      "source": "candidate/controller/missionController.js (lines 20-21, 211-399); packages/simulation-engine/index.js (lines 611-612, 796-797)",
+      "investigationTarget": "Benchmark iterative changes against candidate/experiments/baseline_metrics.json during Level 2 Part B."
+    },
+    {
+      "id": "UQ-03",
+      "question": "Are there unseen evaluation layouts with overhead obstructions directly above stations requiring non-top-down grasp/place approach orientations?",
+      "source": "assessment/level-02/shift-records/07_open_questions.md (Q3); candidate/notes/level-01-answers.md",
+      "investigationTarget": "Assess whether tilted approach poses are needed or safe within graspMinAlignmentCos = 0.94."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "id": "RA-01",
+      "priority": "high",
+      "action": "Raise TRANSIT_SPEED (currently 0.8) and APPROACH_SPEED (currently 0.55) in candidate/controller/missionController.js up to <= 1.0 (verified maxSpeedScale=1.0 in packages/robot-model/index.js), then benchmark.",
+      "evidence": "packages/robot-model/index.js line 112; OC-01"
+    },
+    {
+      "id": "RA-02",
+      "priority": "high",
+      "action": "Reduce linear move count and ramp overhead (0.15 + 0.25/speedScale per linear move): omit post-release retract when unnecessary and evaluate smaller preGrasp/lift/prePlace offsets.",
+      "evidence": "packages/simulation-engine/index.js lines 796-797; candidate/controller/missionController.js lines 265-282"
+    },
+    {
+      "id": "RA-03",
+      "priority": "medium",
+      "action": "Diagnose high joint travel (12.6709 rad) in efficiency_corridor by inspecting waypoint selection between lower_baffle (top 0.28 m) and overhead_duct (z=[0.62, 0.74] m) and tuning joint-cost / IK branch continuity.",
+      "evidence": "candidate/experiments/baseline_metrics.json lines 73-84; REC-03; scenarios/public/efficiency_corridor.json"
+    },
+    {
+      "id": "RA-04",
+      "priority": "mandatory",
+      "action": "Preserve all Level 1 safety invariants during optimization: swept collision pre-checks, inspectGripper() + GRIPPER_SLIP_FAULT retry, zero-bias nominal grasping + post-grasp heldOffset placement compensation, and deterministic repeatability.",
+      "evidence": "assessment/level-02/TASK.md Constraints (lines 35-41)"
+    }
+  ]
+}

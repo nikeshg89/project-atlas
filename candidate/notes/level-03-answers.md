@@ -1,0 +1,17 @@
+# Level 3 Engineering Questionnaire Answers
+
+## 1. Hybrid Architecture & Sampling Rate
+
+`VisionGrounder` (`candidate/vision/grounder.py`) executes slow plain-English Gemini/VLM requests asynchronously on a single background `ThreadPoolExecutor` worker, returning immediately from `request_grounding_async()` and exposing `poll_latest()` so `process_frame()` in `candidate/vision/segmenter_tracker.py` never blocks on network latency. Between grounding updates, the local loop predicts the ROI via Lucas-Kanade optical flow (`cv2.calcOpticalFlowPyrLK`) and segments foreground pixels in Lab/HSV space inside the cropped ROI. On a CPU-only Windows environment (Python 3.11.9, `640×480`, `scale=1.0`), `candidate/vision/tests/benchmark.py` measured **`85.75 FPS`** sustained (`avg_latency_ms = 11.662 ms`, `p95_latency_ms = 15.036 ms`, `240/240` frames tracked), and end-to-end `runner.py` processing on `samples/test.mp4` achieved **`109.07 FPS`** (`avg_latency_ms = 9.169 ms`, `p95_latency_ms = 14.202 ms`).
+
+## 2. Mask Image Processing
+
+Every local ROI mask undergoes `cv2.MORPH_OPEN` (3×3 ellipse) to strip speckle noise, `cv2.MORPH_CLOSE` (5×5 ellipse) to fill interior gaps, and `cv2.connectedComponentsWithStats` (8-connectivity) scoring components by proximity to the optical-flow prediction, size ratio, and Lab appearance error (`candidate/vision/segmenter_tracker.py`). From the selected binary mask, `extract_mask_geometry()` (`candidate/vision/geometry.py`) computes `area_px`, `area_pct`, `centroid_px`, `centroid_norm`, tight `bbox`, and PCA principal-axis `orientation_deg = 0.5 * atan2(2 * mu11, mu20 - mu02)` in `(-90°, +90°]` (setting `orientation_deg = None` when eigenvalue anisotropy `< 0.08` for near-circular targets). Accuracy was verified in `candidate/vision/tests/test_geometry.py` against synthetic rotated rectangles (`+33.5°`, `±88°`), `±90°` wraparound, a radius-48 circle, and empty masks (`4/4` tests passing).
+
+## 3. Failure & Re-Acquisition Handling
+
+Temporal validation rejects any candidate jumping beyond `max_jump` (teleport guard) or violating `[0.25×, 2.6×]` expected area (spike guard), and whenever no valid component survives, the pipeline clears the mask immediately (`area_px = 0`, `centroid_px = None`, `bbox = None`) so stale masks are never hallucinated. Short dropouts enter `REACQUIRING` for up to `reacquiring_grace_frames = 4` frames while triggering `request_grounding_async()`, then transition to `LOST` with periodic async re-grounding (`lost_reground_interval_ms = 350 ms`). When the target returns, the first verified detection transitions `LOST → REACQUIRING` for a 1-frame temporal confirmation before returning to `TRACKING`, verified in `candidate/vision/tests/test_tracking.py` alongside a `350 ms` simulated VLM latency test confirming `process_frame()` remains non-blocking (`max < 120 ms`, `median < 20 ms`).
+
+## 4. Live API Readiness
+
+The evaluator copies `candidate/vision/.env.example` to `candidate/vision/.env`, sets `GEMINI_API_KEY` (and `GEMINI_MODEL`, defaulting to `gemini-2.5-flash`)—or `VISION_API_URL`/`VISION_API_KEY`/`VISION_MODEL` for OpenAI-compatible endpoints—and runs `py -3 candidate/vision/runner.py --prompt "<description>" --live 0 --display` or `--video <file>` with zero source edits. Offline mode uses deterministic color, Lab contrast, morphological elongation, rectangularity, and skin-suppression cues (so cluttered scenes with competing same-shape objects require a live Gemini API key for true semantic disambiguation).
