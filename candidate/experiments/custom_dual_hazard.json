@@ -1,0 +1,76 @@
+{
+  "id": "custom_dual_hazard",
+  "name": "Level 1 Custom — Offset Tall Column, Angled Inner Barrier & Shifted Station",
+  "level": 1,
+  "description": "Custom Level 1 scenario combining an offset 0.88 m vertical sensor column, an angled 0.38 m inner equipment barrier, shifted Source/Destination stations, and a 45-degree rotated module.",
+  "workspace": {
+    "xMin": -0.75,
+    "xMax": 0.85,
+    "yMin": -0.80,
+    "yMax": 0.80,
+    "zMin": 0.0,
+    "zMax": 1.15
+  },
+  "initialJoints": [0, 0, 0, 0, 1.5707963267948966, 0],
+  "platforms": [
+    {
+      "id": "source_station",
+      "label": "Source Station A (Shifted)",
+      "role": "source",
+      "position": [0.48, -0.36, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    },
+    {
+      "id": "destination_station",
+      "label": "Processing Station B (Shifted)",
+      "role": "destination",
+      "position": [0.38, 0.42, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    }
+  ],
+  "objects": [
+    {
+      "id": "EM-01",
+      "name": "Energy Module 01",
+      "position": [0.48, -0.36, 0.08],
+      "yaw": 0.7854,
+      "size": [0.07, 0.07, 0.08]
+    }
+  ],
+  "destination": {
+    "id": "destination_station",
+    "targetObjectId": "EM-01",
+    "position": [0.38, 0.42, 0.08],
+    "surfaceZ": 0.04,
+    "tolerance": 0.025,
+    "zTolerance": 0.012,
+    "yawTolerance": null
+  },
+  "obstacles": [
+    {
+      "id": "offset_tall_column",
+      "type": "cylinder",
+      "position": [0.54, 0.08, 0.44],
+      "radius": 0.065,
+      "height": 0.88
+    },
+    {
+      "id": "angled_inner_barrier",
+      "type": "box",
+      "position": [0.27, -0.04, 0.19],
+      "size": [0.16, 0.10, 0.38],
+      "yaw": 0.35
+    }
+  ],
+  "sensorNoise": {
+    "enabled": false,
+    "maxPositionError": 0,
+    "maxYawError": 0
+  },
+  "faultInjection": {
+    "enabled": false,
+    "gripperSlipAttempts": 0
+  }
+}
